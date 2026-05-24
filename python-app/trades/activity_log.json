@@ -1,6 +1,22 @@
 {
   "events": [
     {
+      "id": "1779634548275-61gc",
+      "ts": "2026-05-24T14:55:48.275Z",
+      "type": "bot_exit",
+      "label": "Bot process exited",
+      "detail": "Exit code: 1",
+      "severity": "error"
+    },
+    {
+      "id": "1779634545151-9xz1",
+      "ts": "2026-05-24T14:55:45.151Z",
+      "type": "bot_start",
+      "label": "Bot started",
+      "detail": "Started via dashboard",
+      "severity": "success"
+    },
+    {
       "id": "1779632826078-b5a1",
       "ts": "2026-05-24T14:27:06.078Z",
       "type": "bot_start",
