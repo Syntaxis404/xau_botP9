@@ -1,0 +1,6 @@
+{
+  "status": "error",
+  "error": "spawn python3 ENOENT",
+  "completed_at": "2026-05-24T13:51:57.402Z",
+  "result": null
+}
