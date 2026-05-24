@@ -1,6 +1,38 @@
 {
   "events": [
     {
+      "id": "1779632826078-b5a1",
+      "ts": "2026-05-24T14:27:06.078Z",
+      "type": "bot_start",
+      "label": "Bot started",
+      "detail": "Started via dashboard",
+      "severity": "success"
+    },
+    {
+      "id": "1779632815027-2i6u",
+      "ts": "2026-05-24T14:26:55.027Z",
+      "type": "bot_start",
+      "label": "Bot started",
+      "detail": "Started via dashboard",
+      "severity": "success"
+    },
+    {
+      "id": "1779632798954-eh6w",
+      "ts": "2026-05-24T14:26:38.954Z",
+      "type": "bot_start",
+      "label": "Bot started",
+      "detail": "Started via dashboard",
+      "severity": "success"
+    },
+    {
+      "id": "1779632702596-zgc7",
+      "ts": "2026-05-24T14:25:02.596Z",
+      "type": "bot_start",
+      "label": "Bot started",
+      "detail": "Started via dashboard",
+      "severity": "success"
+    },
+    {
       "id": "1779613202846-6pep",
       "ts": "2026-05-24T09:00:02.846Z",
       "type": "risk_config_update",

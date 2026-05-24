@@ -76,12 +76,24 @@ def _read_json(path: str) -> dict:
 
 
 def _write_json(path: str, data: dict) -> None:
+    """Atomic write: write to .tmp then os.replace() to prevent partial reads."""
+    tmp = path + ".tmp"
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path, "w") as f:
+        with open(tmp, "w") as f:
             json.dump(data, f, indent=2)
+        os.replace(tmp, path)
     except Exception:
-        pass
+        # Fallback to direct write if atomic replace fails
+        try:
+            with open(path, "w") as f:
+                json.dump(data, f, indent=2)
+        except Exception:
+            pass
+        try:
+            os.unlink(tmp)
+        except Exception:
+            pass
 
 
 # ── Estado por defecto ────────────────────────────────────────────────────────

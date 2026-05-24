@@ -26,6 +26,7 @@ import TradeQualityPanel from "./TradeQualityPanel";
 import OvertradingPanel from "./OvertradingPanel";
 import ExecutionAnalyticsPanel from "./ExecutionAnalyticsPanel";
 import AdaptiveOptimizationPanel from "./AdaptiveOptimizationPanel";
+import ErrorBoundary from "./ErrorBoundary";
 
 export default function Dashboard() {
   const {
@@ -118,28 +119,36 @@ export default function Dashboard() {
           />
 
           {/* Bot Controls */}
-          <BotControls
-            runtime={runtime}
-            controlData={controlData}
-            isOffline={isOffline}
-            onStart={startBot}
-            onPause={() => sendControl("paused")}
-            onResume={() => sendControl("running")}
-            onStop={() => sendControl("stop")}
-            onEmergencyStop={() => sendControl("emergency_stop")}
-          />
+          <ErrorBoundary label="BotControls">
+            <BotControls
+              runtime={runtime}
+              controlData={controlData}
+              isOffline={isOffline}
+              onStart={startBot}
+              onPause={() => sendControl("paused")}
+              onResume={() => sendControl("running")}
+              onStop={() => sendControl("stop")}
+              onEmergencyStop={() => sendControl("emergency_stop")}
+            />
+          </ErrorBoundary>
 
           {/* Python Environment Health */}
-          <EnvHealthCard envHealth={envHealth} />
+          <ErrorBoundary label="EnvHealth">
+            <EnvHealthCard envHealth={envHealth} />
+          </ErrorBoundary>
 
           {/* Stability Monitor */}
-          <StabilityDashboard
-            data={stability}
-            onClearSafeMode={clearSafeMode}
-          />
+          <ErrorBoundary label="StabilityDashboard">
+            <StabilityDashboard
+              data={stability}
+              onClearSafeMode={clearSafeMode}
+            />
+          </ErrorBoundary>
 
           {/* Activity Timeline */}
-          <ActivityTimeline events={activityLog} />
+          <ErrorBoundary label="ActivityTimeline">
+            <ActivityTimeline events={activityLog} />
+          </ErrorBoundary>
 
           {/* Main data grid */}
           {(runtime || trades || market) && (
@@ -552,24 +561,36 @@ export default function Dashboard() {
               Advanced Forward Testing &amp; Calibration
             </h2>
             <div className="flex flex-col gap-4">
-              <ForwardTestingPanel
-                data={forwardTesting}
-                onRefresh={refreshForwardTesting}
-              />
-              <AiCalibrationPanel
-                data={calibration}
-                onRunCalibration={runCalibration}
-              />
+              <ErrorBoundary label="ForwardTesting">
+                <ForwardTestingPanel
+                  data={forwardTesting}
+                  onRefresh={refreshForwardTesting}
+                />
+              </ErrorBoundary>
+              <ErrorBoundary label="AiCalibration">
+                <AiCalibrationPanel
+                  data={calibration}
+                  onRunCalibration={runCalibration}
+                />
+              </ErrorBoundary>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <TradeQualityPanel data={tradeQuality} />
-                <OvertradingPanel  data={overtrading} />
+                <ErrorBoundary label="TradeQuality">
+                  <TradeQualityPanel data={tradeQuality} />
+                </ErrorBoundary>
+                <ErrorBoundary label="Overtrading">
+                  <OvertradingPanel data={overtrading} />
+                </ErrorBoundary>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <AdaptiveOptimizationPanel
-                  data={optimization}
-                  onRunOptimization={runOptimization}
-                />
-                <ExecutionAnalyticsPanel data={execAnalytics} />
+                <ErrorBoundary label="AdaptiveOptimization">
+                  <AdaptiveOptimizationPanel
+                    data={optimization}
+                    onRunOptimization={runOptimization}
+                  />
+                </ErrorBoundary>
+                <ErrorBoundary label="ExecutionAnalytics">
+                  <ExecutionAnalyticsPanel data={execAnalytics} />
+                </ErrorBoundary>
               </div>
             </div>
           </div>

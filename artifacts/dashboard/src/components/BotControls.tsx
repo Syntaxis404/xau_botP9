@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Play, Pause, Square, Zap, Activity, Clock, RefreshCcw, WifiOff,
+  Play, Pause, Square, Zap, Activity, Clock, RefreshCcw, WifiOff, Loader2,
 } from "lucide-react";
 import { format } from "date-fns";
 import type { RuntimeData, ControlData, ControlResult } from "@/hooks/use-bot-data";
@@ -46,13 +46,20 @@ export default function BotControls({
 
   const status      = runtime?.status ?? "unknown";
   const health      = runtime?.health ?? "unknown";
-  const isRunning   = status === "running" || status === "recovering" || health === "healthy" || health === "recovering" || health === "degraded" || health === "critical";
-  const isPaused    = status === "paused"  || health === "paused";
+
+  const isStarting  = status === "starting";
+  const isRunning   = !isStarting && (
+    status === "running"   || status === "recovering" ||
+    health === "healthy"   || health === "recovering" ||
+    health === "degraded"  || health === "critical"
+  );
+  const isPaused    = status === "paused" || health === "paused";
   const isStopped   = !runtime || health === "stopped" || status === "stopped" || status === "unknown" || isOffline;
-  const isActive    = isRunning || isPaused;
+  const isActive    = isRunning || isPaused || isStarting;
   const isZombie    = runtime?.loop_alive === false && isRunning;
 
   const statusConfig: Record<string, { label: string; color: string; dot: string }> = {
+    starting:   { label: "Starting…",  color: "bg-amber-500/10  text-amber-400  border-amber-500/20",    dot: "bg-amber-400 animate-ping" },
     healthy:    { label: "Running",    color: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20", dot: "bg-emerald-500 animate-pulse" },
     running:    { label: "Running",    color: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20", dot: "bg-emerald-500 animate-pulse" },
     recovering: { label: "Recovering", color: "bg-blue-500/10   text-blue-400   border-blue-500/20",     dot: "bg-blue-400  animate-pulse" },
@@ -63,7 +70,8 @@ export default function BotControls({
     unknown:    { label: "Offline",    color: "bg-gray-500/10   text-gray-400   border-gray-500/20",     dot: "bg-gray-600" },
   };
 
-  const cfg = statusConfig[health] ?? statusConfig.unknown;
+  const cfgKey = isStarting ? "starting" : health;
+  const cfg    = statusConfig[cfgKey] ?? statusConfig.unknown;
 
   const run = async (key: ActionKey, action: () => Promise<ControlResult>) => {
     if (pending) return;
@@ -75,8 +83,11 @@ export default function BotControls({
         setFeedback({ text: result.message ?? result.error ?? "Action failed", ok: false });
         setTimeout(() => setFeedback(null), 5000);
       } else {
-        setFeedback({ text: key === "start" ? "Bot started — monitoring cycle beginning…" : "", ok: true });
-        setTimeout(() => setFeedback(null), 3000);
+        setFeedback({
+          text: key === "start" ? "Bot starting — waiting for execution loop…" : "",
+          ok: true,
+        });
+        setTimeout(() => setFeedback(null), 4000);
       }
     } finally {
       setPending(null);
@@ -92,6 +103,31 @@ export default function BotControls({
     if (!ts) return "--";
     try { return format(new Date(ts), "HH:mm:ss"); } catch { return ts; }
   };
+
+  // ── Computed message (single slot — avoids DOM structure changes) ───────────
+  type MsgType = "success" | "warn" | "error" | "info";
+  const computedMsg: { text: string; icon?: boolean; type: MsgType } | null = (() => {
+    if (feedback?.text)            return { text: feedback.text, type: feedback.ok ? "success" : "warn" };
+    if (isStarting)                return { text: "Bot process spawned — waiting for execution loop to initialize…", type: "warn", icon: true };
+    if (isZombie)                  return { text: "Zombie process: runtime file shows running but no heartbeat in 3+ minutes. Click Stop, then Start to restart.", type: "error" };
+    if (isPaused && runtime?.paused_at) return { text: `Bot paused since ${fmtTime(runtime.paused_at)} — trading cycles suspended. Click Resume to continue.`, type: "warn" };
+    if (isStopped && !isPaused && runtime && !isZombie) return { text: "Bot stopped. Click Start Bot to begin a new monitoring session.", type: "info" };
+    return null;
+  })();
+
+  const msgClasses: Record<MsgType, string> = {
+    success: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+    warn:    "text-amber-400  bg-amber-500/10  border-amber-500/20",
+    error:   "text-red-400   bg-red-500/10   border-red-500/20",
+    info:    "text-gray-500  bg-gray-500/5   border-gray-700/30",
+  };
+
+  // ── Button visibility flags (DOM always stable — visibility via hidden class) ─
+  const showStart  = !isActive;
+  const showPause  = isRunning && !isZombie && !isStarting;
+  const showResume = isPaused;
+  const showStop   = isActive || isZombie;
+  const showEstop  = isActive;
 
   return (
     <>
@@ -125,15 +161,17 @@ export default function BotControls({
                 {runtime ? (
                   <div className={`font-semibold text-xs flex items-center gap-1.5 ${
                     isZombie    ? "text-red-400"     :
+                    isStarting  ? "text-amber-400"   :
                     isRunning   ? "text-emerald-400" :
                     isPaused    ? "text-amber-400"   : "text-gray-500"
                   }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${
-                      isZombie  ? "bg-red-500"     :
-                      isRunning ? "bg-emerald-500 animate-pulse" :
-                      isPaused  ? "bg-amber-400"   : "bg-gray-600"
+                      isZombie   ? "bg-red-500"          :
+                      isStarting ? "bg-amber-400 animate-ping" :
+                      isRunning  ? "bg-emerald-500 animate-pulse" :
+                      isPaused   ? "bg-amber-400"         : "bg-gray-600"
                     }`} />
-                    {isZombie ? "Zombie (stale)" : isPaused ? "Paused" : isRunning ? "Active" : "Inactive"}
+                    {isZombie ? "Zombie (stale)" : isStarting ? "Starting…" : isPaused ? "Paused" : isRunning ? "Active" : "Inactive"}
                   </div>
                 ) : <Skeleton className="h-4 w-16" />}
               </div>
@@ -144,7 +182,7 @@ export default function BotControls({
                 </div>
                 {runtime ? (
                   <div className="font-semibold text-xs text-gray-300">
-                    {isStopped && !isPaused ? <span className="text-gray-500">—</span> : runtime.uptime}
+                    {(isStopped && !isPaused) || isStarting ? <span className="text-gray-500">—</span> : runtime.uptime}
                   </div>
                 ) : <Skeleton className="h-4 w-14" />}
               </div>
@@ -171,16 +209,24 @@ export default function BotControls({
               </div>
             </div>
 
+            {/*
+              ── Button area ────────────────────────────────────────────────────
+              ALL buttons are always rendered in DOM (stable structure).
+              Visibility is controlled via `hidden` class to prevent
+              React insertBefore reconciliation errors from sibling count changes.
+            */}
             <div className="flex flex-row sm:flex-col gap-2 justify-end sm:justify-start sm:items-end">
 
               <Button
                 size="sm"
                 variant="outline"
                 className={`gap-1.5 text-xs transition-colors ${
-                  isStopped && !isActive
+                  showStart
                     ? "text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 hover:border-emerald-500/60"
-                    : "text-gray-600 border-gray-700/40 opacity-40 cursor-not-allowed"
+                    : "text-gray-600 border-gray-700/40 opacity-40 cursor-not-allowed hidden"
                 }`}
+                aria-hidden={!showStart}
+                tabIndex={showStart ? 0 : -1}
                 disabled={pending !== null || isActive}
                 onClick={() => !isActive && run("start", onStart)}
               >
@@ -188,55 +234,57 @@ export default function BotControls({
                 {pending === "start" ? "Starting…" : "Start Bot"}
               </Button>
 
-              {isRunning && !isZombie && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 text-amber-400 border-amber-500/30 hover:bg-amber-500/10 hover:border-amber-500/50 text-xs"
-                  disabled={pending !== null}
-                  onClick={() => run("pause", onPause)}
-                >
-                  <Pause className="w-3.5 h-3.5" />
-                  {pending === "pause" ? "Pausing…" : "Pause Bot"}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className={`gap-1.5 text-amber-400 border-amber-500/30 hover:bg-amber-500/10 hover:border-amber-500/50 text-xs ${showPause ? "" : "hidden"}`}
+                aria-hidden={!showPause}
+                tabIndex={showPause ? 0 : -1}
+                disabled={pending !== null || !showPause}
+                onClick={() => showPause && run("pause", onPause)}
+              >
+                <Pause className="w-3.5 h-3.5" />
+                {pending === "pause" ? "Pausing…" : "Pause Bot"}
+              </Button>
 
-              {isPaused && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 hover:border-emerald-500/50 text-xs"
-                  disabled={pending !== null}
-                  onClick={() => run("resume", onResume)}
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  {pending === "resume" ? "Resuming…" : "Resume Bot"}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className={`gap-1.5 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 hover:border-emerald-500/50 text-xs ${showResume ? "" : "hidden"}`}
+                aria-hidden={!showResume}
+                tabIndex={showResume ? 0 : -1}
+                disabled={pending !== null || !showResume}
+                onClick={() => showResume && run("resume", onResume)}
+              >
+                <Play className="w-3.5 h-3.5" />
+                {pending === "resume" ? "Resuming…" : "Resume Bot"}
+              </Button>
 
-              {(isActive || isZombie) && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 text-gray-300 border-gray-500/30 hover:bg-gray-500/10 hover:border-gray-500/50 text-xs"
-                  disabled={pending !== null}
-                  onClick={() => run("stop", onStop)}
-                >
-                  <Square className="w-3.5 h-3.5" />
-                  {pending === "stop" ? "Stopping…" : "Stop Bot"}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className={`gap-1.5 text-gray-300 border-gray-500/30 hover:bg-gray-500/10 hover:border-gray-500/50 text-xs ${showStop ? "" : "hidden"}`}
+                aria-hidden={!showStop}
+                tabIndex={showStop ? 0 : -1}
+                disabled={pending !== null || !showStop}
+                onClick={() => showStop && run("stop", onStop)}
+              >
+                {isStarting && pending === null
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : <Square className="w-3.5 h-3.5" />}
+                {pending === "stop" ? "Stopping…" : isStarting ? "Cancel Start" : "Stop Bot"}
+              </Button>
 
               <Button
                 size="sm"
                 variant="outline"
                 className={`gap-1.5 text-xs ${
-                  isStopped && !isActive
+                  !showEstop
                     ? "text-gray-700 border-gray-800/30 opacity-30 cursor-not-allowed"
                     : "text-red-400 border-red-500/30 hover:bg-red-500/10 hover:border-red-500/50"
                 }`}
-                disabled={pending !== null || (isStopped && !isActive)}
-                onClick={() => setConfirmStop(true)}
+                disabled={pending !== null || !showEstop}
+                onClick={() => showEstop && setConfirmStop(true)}
               >
                 <Zap className="w-3.5 h-3.5" />
                 {pending === "estop" ? "Stopping…" : "Emergency Stop"}
@@ -245,41 +293,14 @@ export default function BotControls({
             </div>
           </div>
 
-          {feedback && feedback.text && (
-            <div className={`mt-3 text-xs rounded px-3 py-2 flex items-center gap-2 ${
-              feedback.ok
-                ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
-                : "text-amber-400 bg-amber-500/10 border border-amber-500/20"
-            }`}>
-              {feedback.text}
-            </div>
-          )}
-
-          {isZombie && (
-            <div className="mt-3 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2 flex items-start gap-2">
-              <WifiOff className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              <div>
-                <div className="font-bold mb-0.5">Zombie process detected</div>
-                <div className="opacity-80">
-                  Runtime file shows "running" but no heartbeat in the last 12 minutes.
-                  Click Stop Bot to clear the state, then Start Bot to restart.
-                </div>
-              </div>
-            </div>
-          )}
-
-          {isPaused && runtime?.paused_at && (
-            <div className="mt-3 text-xs text-amber-400 bg-amber-500/5 border border-amber-500/20 rounded px-3 py-2 flex items-center gap-2">
-              <Pause className="w-3 h-3 shrink-0" />
-              Bot paused since {fmtTime(runtime.paused_at)} — trading cycles suspended.
-              Click Resume to continue.
-            </div>
-          )}
-
-          {isStopped && !isPaused && runtime && !isZombie && (
-            <div className="mt-3 text-xs text-gray-500 bg-gray-500/5 border border-gray-700/30 rounded px-3 py-2 flex items-center gap-2">
-              <Square className="w-3 h-3 shrink-0" />
-              Bot stopped. Click Start Bot to begin a new monitoring session.
+          {/* ── Single message slot (stable DOM node — content changes, structure doesn't) */}
+          {computedMsg && (
+            <div className={`mt-3 text-xs rounded px-3 py-2 flex items-start gap-2 border ${msgClasses[computedMsg.type]}`}>
+              {computedMsg.type === "error"   && <WifiOff className="w-3.5 h-3.5 mt-0.5 shrink-0" />}
+              {computedMsg.type === "warn" && computedMsg.icon && <Loader2 className="w-3.5 h-3.5 mt-0.5 shrink-0 animate-spin" />}
+              {computedMsg.type === "info"    && <Square className="w-3 h-3 mt-0.5 shrink-0" />}
+              {computedMsg.type === "warn" && !computedMsg.icon && <Pause className="w-3 h-3 mt-0.5 shrink-0" />}
+              <span>{computedMsg.text}</span>
             </div>
           )}
         </CardContent>

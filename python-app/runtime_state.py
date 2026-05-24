@@ -64,12 +64,30 @@ def load_runtime_state() -> dict:
 
 
 def save_runtime_state(state: dict) -> None:
-    """Persist runtime state to disk (silently swallows write errors)."""
+    """
+    Persist runtime state to disk using an atomic write.
+
+    Writes to a .tmp file first, then os.replace() to swap atomically.
+    This prevents the Node.js API from reading a partially written file
+    during long json.dump() calls.
+    """
+    tmp = RUNTIME_STATE_FILE + ".tmp"
     try:
-        with open(RUNTIME_STATE_FILE, "w") as f:
+        with open(tmp, "w") as f:
             json.dump(state, f, indent=2)
+        os.replace(tmp, RUNTIME_STATE_FILE)
     except Exception:
-        pass
+        # Fallback: try direct write if replace fails (cross-device edge case)
+        try:
+            with open(RUNTIME_STATE_FILE, "w") as f:
+                json.dump(state, f, indent=2)
+        except Exception:
+            pass
+        # Clean up orphaned tmp file if it exists
+        try:
+            os.unlink(tmp)
+        except Exception:
+            pass
 
 
 # ── State mutation helpers ────────────────────────────────────────────────────

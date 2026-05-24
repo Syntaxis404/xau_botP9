@@ -1,5 +1,5 @@
 {
-  "command": "stop",
-  "requested_at": "2026-05-24T08:46:53.081Z",
-  "source": "dashboard"
+  "command": "running",
+  "requested_at": "2026-05-24T14:27:06.075Z",
+  "source": "dashboard_start"
 }

@@ -161,7 +161,7 @@ export default function TradeQualityPanel({ data }: Props) {
             </div>
             <div className="space-y-1">
               {data.avoidable_losses_detail.slice(-5).map((loss, i) => (
-                <div key={i}
+                <div key={`avoidable-${loss.date}-${loss.strategy ?? ''}-${i}`}
                   className="flex items-center justify-between text-xs px-2.5 py-1.5 border border-red-500/20 bg-red-500/5 rounded">
                   <div className="flex items-center gap-2">
                     <span className="text-muted-foreground">{loss.date}</span>

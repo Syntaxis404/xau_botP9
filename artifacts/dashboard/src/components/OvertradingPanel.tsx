@@ -141,7 +141,7 @@ export default function OvertradingPanel({ data }: Props) {
             <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1.5">Excess Operation Windows</div>
             <div className="space-y-1">
               {ex.events.slice(-3).map((ev, i) => (
-                <div key={i} className="flex items-center justify-between px-2.5 py-1.5 text-xs border border-red-500/20 bg-red-500/5 rounded">
+                <div key={`excess-${ev.window_start}-${i}`} className="flex items-center justify-between px-2.5 py-1.5 text-xs border border-red-500/20 bg-red-500/5 rounded">
                   <span className="text-muted-foreground">{new Date(ev.window_start).toLocaleString()}</span>
                   <span className="text-red-400 font-bold">{ev.trades_in_window} trades in {ex.window_minutes}min window</span>
                 </div>
@@ -156,7 +156,7 @@ export default function OvertradingPanel({ data }: Props) {
             <div className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1.5">Recent Bad-Condition Entries</div>
             <div className="space-y-1">
               {bad.recent.slice(-4).map((b, i) => (
-                <div key={i} className="flex items-center justify-between px-2.5 py-1.5 text-xs border border-amber-500/20 bg-amber-500/5 rounded">
+                <div key={`bad-${b.open_time ?? ''}-${b.signal ?? ''}-${i}`} className="flex items-center justify-between px-2.5 py-1.5 text-xs border border-amber-500/20 bg-amber-500/5 rounded">
                   <div>
                     <span className="text-muted-foreground mr-2">{b.open_time}</span>
                     <span className="text-amber-400">{b.reasons.join(" · ")}</span>
