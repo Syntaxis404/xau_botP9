@@ -20,15 +20,22 @@ import StabilityDashboard from "./StabilityDashboard";
 import AnalyticsDashboard from "./AnalyticsDashboard";
 import AdaptiveStatus from "./AdaptiveStatus";
 import AiStatus from "./AiStatus";
+import ForwardTestingPanel from "./ForwardTestingPanel";
+import AiCalibrationPanel from "./AiCalibrationPanel";
+import TradeQualityPanel from "./TradeQualityPanel";
+import OvertradingPanel from "./OvertradingPanel";
+import ExecutionAnalyticsPanel from "./ExecutionAnalyticsPanel";
+import AdaptiveOptimizationPanel from "./AdaptiveOptimizationPanel";
 
 export default function Dashboard() {
   const {
     runtime, trades, strategyResp, cooldown, risk, riskConfig, market,
     controlData, setup, mt5Status, envHealth, activityLog, signalQuality,
     stability, analytics, backtest, adaptive, aiState,
+    forwardTesting, calibration, tradeQuality, overtrading, optimization, execAnalytics,
     lastRefreshed, isOffline,
     sendControl, startBot, saveSetup, validateSetup, checkMt5, updateRiskConfig,
-    clearSafeMode, runBacktest,
+    clearSafeMode, runBacktest, runCalibration, runOptimization, refreshForwardTesting,
   } = useBotData();
 
   const [, setTelegramTesting] = useState(false);
@@ -538,6 +545,34 @@ export default function Dashboard() {
             backtest={backtest}
             onRunBacktest={runBacktest}
           />
+
+          {/* ── Advanced Analytics Section ──────────────────────────────── */}
+          <div className="border-t border-border/30 pt-2">
+            <h2 className="text-[10px] text-muted-foreground uppercase tracking-[0.2em] font-semibold mb-3 px-0.5">
+              Advanced Forward Testing &amp; Calibration
+            </h2>
+            <div className="flex flex-col gap-4">
+              <ForwardTestingPanel
+                data={forwardTesting}
+                onRefresh={refreshForwardTesting}
+              />
+              <AiCalibrationPanel
+                data={calibration}
+                onRunCalibration={runCalibration}
+              />
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <TradeQualityPanel data={tradeQuality} />
+                <OvertradingPanel  data={overtrading} />
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <AdaptiveOptimizationPanel
+                  data={optimization}
+                  onRunOptimization={runOptimization}
+                />
+                <ExecutionAnalyticsPanel data={execAnalytics} />
+              </div>
+            </div>
+          </div>
 
           {/* Offline / no data banner */}
           {isOffline && runtime && (

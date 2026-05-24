@@ -1,5 +1,44 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { StabilityData } from '@/components/StabilityDashboard';
+import type { ForwardTestingData } from '@/components/ForwardTestingPanel';
+import type { CalibrationData }    from '@/components/AiCalibrationPanel';
+import type { TradeQualityData }   from '@/components/TradeQualityPanel';
+import type { OvertradingData }    from '@/components/OvertradingPanel';
+import type { ExecutionAnalyticsData } from '@/components/ExecutionAnalyticsPanel';
+
+// Adaptive Optimization type (from adaptive_optimizer.py)
+export interface AdaptiveOptimizationData {
+  updated_at: string | null;
+  data_points: number;
+  optimization_score: number;
+  optimization_status: string;
+  recent_win_rate: number | null;
+  score_threshold: {
+    current: number;
+    optimal: number;
+    confidence: string;
+    avg_win_score: number | null;
+    avg_loss_score: number | null;
+    separation: number | null;
+  };
+  regime_analysis: {
+    regime: string; trades: number; win_rate: number | null; pnl_usd: number; verdict: string;
+  }[];
+  session_analysis: {
+    session: string; trades: number; win_rate: number | null; pnl_usd: number; verdict: string;
+  }[];
+  volatility_analysis: {
+    volatility: string; trades: number; win_rate: number | null; pnl_usd: number;
+  }[];
+  risk_mode: {
+    current: string; suggested: string | null; lot_multiplier: number; sl_multiplier: number;
+  };
+  suggested_actions: {
+    type: string; parameter: string; current: unknown; suggested: unknown;
+    confidence: string; reason: string; impact: string;
+  }[];
+  _stale?: boolean;
+}
 
 // ── Analytics types ────────────────────────────────────────────────────────────
 
@@ -542,6 +581,13 @@ export function useBotData() {
   const [backtest, setBacktest]       = useState<BacktestStatus | null>(null);
   const [adaptive, setAdaptive]       = useState<AdaptiveState | null>(null);
   const [aiState, setAiState]         = useState<AiState | null>(null);
+  // ── Advanced analytics state ──────────────────────────────────────────────
+  const [forwardTesting, setForwardTesting] = useState<ForwardTestingData | null>(null);
+  const [calibration,    setCalibration]    = useState<CalibrationData | null>(null);
+  const [tradeQuality,   setTradeQuality]   = useState<TradeQualityData | null>(null);
+  const [overtrading,    setOvertrading]    = useState<OvertradingData | null>(null);
+  const [optimization,   setOptimization]   = useState<AdaptiveOptimizationData | null>(null);
+  const [execAnalytics,  setExecAnalytics]  = useState<ExecutionAnalyticsData | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [isOffline, setIsOffline]     = useState(false);
 
@@ -582,12 +628,21 @@ export function useBotData() {
     const fetchBacktest      = () => fetchData<BacktestStatus>('analytics/backtest', setBacktest);
     const fetchAdaptive      = () => fetchData<AdaptiveState>('adaptive', setAdaptive);
     const fetchAi            = () => fetchData<AiState>('ai', setAiState);
+    // Advanced analytics fetchers
+    const fetchForwardTesting = () => fetchData<ForwardTestingData>('forward-testing', setForwardTesting);
+    const fetchCalibration    = () => fetchData<CalibrationData>('calibration', setCalibration);
+    const fetchTradeQuality   = () => fetchData<TradeQualityData>('trade-quality', setTradeQuality);
+    const fetchOvertrading    = () => fetchData<OvertradingData>('overtrading', setOvertrading);
+    const fetchOptimization   = () => fetchData<AdaptiveOptimizationData>('optimization', setOptimization);
+    const fetchExecAnalytics  = () => fetchData<ExecutionAnalyticsData>('execution', setExecAnalytics);
 
     fetchRuntime(); fetchTrades(); fetchStrategy();
     fetchCooldown(); fetchRisk(); fetchRiskConfig(); fetchMarket();
     fetchControl(); fetchTelegram(); fetchSetup(); fetchMt5(); fetchEnv(); fetchActivity();
     fetchSignalQuality(); fetchStability(); fetchAnalytics(); fetchBacktest();
     fetchAdaptive(); fetchAi();
+    fetchForwardTesting(); fetchCalibration(); fetchTradeQuality();
+    fetchOvertrading(); fetchOptimization(); fetchExecAnalytics();
     setLastRefreshed(new Date());
 
     const intervals = [
@@ -610,6 +665,13 @@ export function useBotData() {
       setInterval(() => fetchAi(), 15000),
       // Poll backtest more often while running
       setInterval(() => fetchBacktest(), 8000),
+      // Advanced analytics — every 60s (less frequent, state files updated by bot)
+      setInterval(() => fetchForwardTesting(), 60000),
+      setInterval(() => fetchCalibration(),    90000),
+      setInterval(() => fetchTradeQuality(),   60000),
+      setInterval(() => fetchOvertrading(),    60000),
+      setInterval(() => fetchOptimization(),   90000),
+      setInterval(() => fetchExecAnalytics(),  60000),
     ];
 
     return () => intervals.forEach(clearInterval);
@@ -767,12 +829,38 @@ export function useBotData() {
     }
   }, [fetchData]);
 
+  const runCalibration = useCallback(async (): Promise<void> => {
+    try {
+      await fetch('/api/calibration/run', { method: 'POST' });
+      setTimeout(() => fetchData<CalibrationData>('calibration', setCalibration), 5000);
+      setTimeout(() => fetchData<CalibrationData>('calibration', setCalibration), 15000);
+    } catch { /* non-fatal */ }
+  }, [fetchData]);
+
+  const runOptimization = useCallback(async (): Promise<void> => {
+    try {
+      await fetch('/api/optimization/run', { method: 'POST' });
+      setTimeout(() => fetchData<AdaptiveOptimizationData>('optimization', setOptimization), 5000);
+      setTimeout(() => fetchData<AdaptiveOptimizationData>('optimization', setOptimization), 15000);
+    } catch { /* non-fatal */ }
+  }, [fetchData]);
+
+  const refreshForwardTesting = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetch('/api/forward-testing/refresh', { method: 'POST' });
+      const data = await res.json() as { success: boolean; data?: ForwardTestingData };
+      if (data.success && data.data) setForwardTesting(data.data);
+    } catch { /* non-fatal */ }
+  }, []);
+
   return {
     runtime, trades, strategyResp, cooldown, risk, riskConfig, market,
     controlData, telegram, setup, mt5Status, envHealth, activityLog, signalQuality,
     stability, analytics, backtest, adaptive, aiState,
+    forwardTesting, calibration, tradeQuality, overtrading, optimization, execAnalytics,
     lastRefreshed, isOffline,
     sendControl, startBot, testTelegram, saveSetup, validateSetup, checkMt5,
     updateRiskConfig, clearSafeMode, runBacktest,
+    runCalibration, runOptimization, refreshForwardTesting,
   };
 }
